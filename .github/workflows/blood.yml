@@ -2,6 +2,23 @@ name: Blood checks
 
 on:
   workflow_call:
+    inputs:
+      packages:
+        description: Extra Ubuntu packages, separated by spaces
+        type: string
+        default: ''
+      cache-packages:
+        description: Cache public Blood packages visible to fork pull requests
+        type: boolean
+        default: false
+      target:
+        description: Make target to run
+        type: string
+        default: check
+      parallel:
+        description: Run independent Make prerequisites concurrently
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,12 +35,34 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Clang 19
+      - name: Install missing build dependencies
+        env:
+          PACKAGES: ${{ inputs.packages }}
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang-19
+          read -ra packages <<< "clang-19 $PACKAGES"
+          missing=()
+          for package in "${packages[@]}"; do
+            [[ "$package" =~ ^[a-z0-9][a-z0-9+.-]*$ ]] || exit 1
+            if ! dpkg-query -W -f='${db:Status-Status}' "$package" 2>/dev/null | grep -qx installed; then
+              missing+=("$package")
+            fi
+          done
+          if (( ${#missing[@]} )); then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends "${missing[@]}"
+          fi
 
-      - name: Install Blood from the project's toolchain pin
+      - name: Install the pinned Blood toolchain
         uses: anomalyco/blood/.github/actions/setup-blood@c28f09053cb2fdabfd3bd6ee6aa8222ad3614309 # v0.0.30
+        with:
+          cache-packages: ${{ inputs.cache-packages }}
 
-      - run: make check
+      - name: Run project checks
+        env:
+          TARGET: ${{ inputs.target }}
+          PARALLEL: ${{ inputs.parallel }}
+        run: |
+          [[ "$TARGET" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || exit 1
+          jobs=1
+          if [[ "$PARALLEL" == true ]]; then jobs=$(nproc); fi
+          make -j"$jobs" "$TARGET"
