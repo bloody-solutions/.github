@@ -24,6 +24,7 @@
 - Keep the last successful results if a run fails.
 - Run the same workload on the same hardware for each tool.
 - Include versions, hardware, commands and results with units.
+- Label each metric in tables and charts with "Lower is better" or "Higher is better".
 - Show where we do better and where we fall short.
 
 ## Versions and releases
