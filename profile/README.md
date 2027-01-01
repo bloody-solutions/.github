@@ -1,4 +1,4 @@
-# We write in Blood. Literally.
+# 🩸 We write in Blood. Literally.
 
 At **Bloody Solutions**, we want to boot a computer, open a browser and read this very page on a stack written entirely in [Blood](https://github.com/anomalyco/blood).
 
