@@ -20,7 +20,10 @@
 ## Benchmarks
 
 - If other tools solve the same problem, benchmark against them in CI.
-- After each successful benchmark run on the default branch, update the results table in a dedicated `BENCHMARKS.md` file.
+- Keep benchmark results in `BENCHMARKS.md` as part of each repository's documentation. Link it from the README.
+- Embed one chart per measured property in `BENCHMARKS.md`. Give each solution its own labelled series on that chart.
+- Compare the project and all alternatives on the same axes, scale and units.
+- After a successful CI run on the default branch, update the charts and exact results table together.
 - Keep the last successful results if a run fails.
 - Run the same workload on the same hardware for each tool.
 - Include versions, hardware, commands and results with units.
@@ -52,6 +55,14 @@
 - Give docs the Bloody look of 1990s horror film posters.
 - Use bold titles, deep shadows and blood-red accents against black and bone white.
 - Keep film grain and distressed lettering out of body text, code, tables and charts.
+
+## UI and UX
+
+- Ship working controls and test user flows end to end.
+- Offer a theme switcher with System, Dark and Light. Remember the user's choice.
+- In System mode, follow OS theme changes immediately. Keep explicit Dark and Light choices fixed.
+- Match the favicon to the active theme on first load and whenever the theme changes.
+- Test all three modes, live OS changes and reloads.
 
 ## Repository defaults
 
