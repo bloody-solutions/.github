@@ -1,0 +1,29 @@
+name: Blood checks
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      BLOOD_CC: /usr/bin/clang-19
+      CLANG: /usr/bin/clang-19
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Clang 19
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-19
+
+      - name: Install Blood from the project's toolchain pin
+        uses: anomalyco/blood/.github/actions/setup-blood@c28f09053cb2fdabfd3bd6ee6aa8222ad3614309 # v0.0.30
+
+      - run: make check
