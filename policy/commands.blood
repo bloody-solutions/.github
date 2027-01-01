@@ -1,8 +1,13 @@
 namespace policy
 
 priv fn script_file(name: str) -> bool {
+    let path = name.split("/")
+    for config in [".bashrc", ".bash_profile", ".bash_aliases", ".bash_logout", ".profile",
+        ".zshrc", ".zprofile", ".zshenv", ".envrc", "bashrc", "bash.bashrc"] {
+        if path[path.len() - 1] == config { return true }
+    }
     for suffix in [".sh", ".bash", ".zsh", ".ksh", ".fish", ".dash", ".ash", ".command",
-        ".py", ".pyw", ".pyi", ".js", ".cjs", ".mjs", ".jsx", ".ts", ".cts", ".mts",
+        ".py", ".pyw", ".pyi", ".pyz", ".pyzw", ".ipynb", ".js", ".cjs", ".mjs", ".jsx", ".ts", ".cts", ".mts",
         ".tsx", ".ps1", ".psm1", ".bat", ".cmd", ".pl", ".rb", ".lua", ".awk"] {
         if name.ends_with(suffix) { return true }
     }
@@ -23,11 +28,21 @@ priv fn interpreter(word: str) -> bool {
 
 priv fn invokes_script(line: str) -> bool {
     let plain = line.replace("\t", " ").replace("'", "").replace("\"", "")
+    let launcher = false
     for word in plain.split(" ") {
         if word.is_empty() || word.starts_with("-") || word.contains("=") { continue }
         if word == "env" || word.ends_with("/env") || word == "sudo" ||
             word == "time" || word == "exec" || word == "command" || word == "xargs" { continue }
-        return interpreter(word) || script_file(word)
+        let parts = word.split("/")
+        let tool = parts[parts.len() - 1]
+        if tool == "uv" || tool == "poetry" || tool == "pipenv" || tool == "conda" ||
+            tool == "hatch" || tool == "pdm" || tool == "rye" {
+            launcher = true
+            continue
+        }
+        if launcher && word == "run" { continue }
+        if interpreter(word) || script_file(word) { return true }
+        if !launcher { return false }
     }
     false
 }
@@ -38,7 +53,7 @@ priv fn shebang(line: str) -> bool {
 }
 
 priv fn logic(raw: str) -> bool {
-    let line = std.text.ascii_lower_str(raw.trim())
+    let line = std.text.ascii_lower_str(raw.trim()).replace("'", "").replace("\"", "")
     if line.is_empty() || line.starts_with("#") { return false }
     if invokes_script(line) { return true }
     for token in [";", "|", "&", "`", "<", ">", "\\", r#"$("#, r#"${!"#, r#"$["#, "()", "!="] {

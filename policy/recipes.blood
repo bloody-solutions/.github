@@ -1,5 +1,19 @@
 namespace policy
 
+// A step can also be written as a flow mapping, with several keys on one line.
+priv fn flow_script(line: str) -> bool {
+    if !line.contains("{") { return false }
+    let fields = line.replace("{", ",").replace("}", ",")
+    for field in fields.split(",") {
+        let pair = std.text.splitn(field, ":", 2)
+        if pair.len() != 2 { continue }
+        let key = pair[0].replace("'", "").replace("\"", "").trim()
+        if key == "script" { return true }
+        if (key == "run" || key == "command") && logic(pair[1]) { return true }
+    }
+    false
+}
+
 // Keep the original line for comparisons, including indentation and quotes.
 priv fn workflow_lines(source: str) -> Vec<str> {
     let debt: Vec<str> = []
@@ -21,6 +35,7 @@ priv fn workflow_lines(source: str) -> Vec<str> {
         }
         block = false
         first = ""
+        if flow_script(line) { debt.push(raw.clone()); continue }
         let pair = std.text.splitn(line, ":", 2)
         if pair.len() != 2 { continue }
         let key = pair[0].replace("-", "").replace("'", "").replace("\"", "").trim()

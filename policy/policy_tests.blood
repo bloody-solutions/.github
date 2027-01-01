@@ -1,5 +1,20 @@
 namespace policy
 
+test "reject launcher commands, flow steps and shell configuration" {
+    for path in ["files/.bashrc", ".bash_profile", ".profile", "bin/cli.pyz", "check.ipynb"] {
+        assert !scripted(path, "true").is_empty()
+    }
+    for body in ["uv run python -c 'pass'", "poetry run python tools/check", "uv run ./check.py",
+        "pipenv run bash task", "conda run -n tests python3 -m pytest"] {
+        assert !workflow_lines("- run: $body").is_empty()
+        assert !make_lines("check:\n\t$body").is_empty()
+    }
+    assert !workflow_lines("- {run: python3 tools/test}").is_empty()
+    assert !workflow_lines("- {name: tests, run: 'bash test'}").is_empty()
+    assert !workflow_lines("steps: [{run: 'echo hello'}]").is_empty()
+    assert workflow_lines("- {name: 'build', run: blood build}").is_empty()
+}
+
 test "reject new scripts by suffix and by interpreter" {
     for path in ["tools/a.sh", "run.bash", "test.py", "job.mjs", "a.cjs", "test.js", "build.ps1"] {
         assert !scripted(path, "").is_empty()
