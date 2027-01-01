@@ -22,7 +22,7 @@ priv fn nav(book: Book,root: str,active: str) -> str {
     if !book.site.repo.is_empty() {
         out.push("<a class=\"git\" href=\"${html_escape(book.site.repo)}\">GitHub$ARROW</a>")
     }
-    out.push(r#"<select id="mode" hidden aria-label="Colour scheme"><option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option></select>"#)
+    out.push(mode_picker())
     out.push("</nav></header>")
     move out
 }

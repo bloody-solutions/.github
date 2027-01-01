@@ -1,0 +1,54 @@
+namespace press
+
+priv fn mode_css() -> str {
+    r#"
+#mode{
+  display:flex;flex:none;gap:2px;padding:3px;border:1px solid #49363a;border-radius:10px;
+  background:#1b1517;box-shadow:inset 0 1px 3px #0005;color:#cbbcb6
+}
+#mode[hidden]{display:none}
+html[data-theme] #mode[hidden]{display:flex;visibility:hidden}
+#mode label{position:relative;display:grid;place-items:center;width:38px;height:34px}
+#mode input{
+  appearance:none;position:absolute;inset:0;width:100%;height:100%;margin:0;
+  background:transparent;border:1px solid transparent;border-radius:7px;cursor:pointer
+}
+#mode svg{position:relative;pointer-events:none}
+#mode input:hover{background:#38272c}
+#mode input:hover+svg{color:var(--bone)}
+#mode input:checked{
+  background:linear-gradient(#d51830,#af0c20);border-color:#f13a48;
+  box-shadow:inset 0 1px 0 #ffffff17,0 1px 4px #0006
+}
+#mode input:checked+svg{color:white;stroke-width:2}
+#mode input:focus-visible{outline:2px solid var(--bone);outline-offset:1px;z-index:1}
+#mode input:focus-visible+svg{z-index:2}
+#mode span{
+  position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);z-index:3;pointer-events:none;
+  font:600 13px/1.3 system-ui,sans-serif;letter-spacing:normal;color:var(--black);
+  background:var(--bone);border-radius:5px;padding:5px 9px;box-shadow:0 3px 12px #0006;opacity:0
+}
+#mode input:focus-visible~span{opacity:1}
+@media(hover:hover){
+  #mode:not(:has(:focus-visible)) label:hover span{opacity:1;transition-delay:.35s}
+}
+@media(prefers-reduced-motion:no-preference){
+  #mode input,#mode svg{transition:background-color .15s,color .15s,border-color .15s}
+  #mode span{transition:opacity .12s}
+}
+@media(pointer:coarse){#mode label{width:44px;height:44px}}
+@media(max-width:520px){
+  header nav{flex-wrap:wrap;gap:8px 16px;padding:10px 0 12px}
+  .brand{flex-basis:100%}.logo{height:30px}
+  #mode{margin-left:auto}
+  #mode label{min-width:40px;min-height:40px}
+}
+@media(max-width:360px){header nav{column-gap:10px}}
+@media(forced-colors:active){
+  #mode{border-color:ButtonText}
+  #mode input:checked{outline:2px solid Highlight;outline-offset:-3px}
+  #mode input:focus-visible{outline:2px dashed ButtonText;outline-offset:1px}
+  #mode input:checked+svg{color:Highlight}
+}
+"#
+}

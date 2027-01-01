@@ -1,0 +1,30 @@
+namespace press
+
+// Native radios handle Tab, arrow keys and Space. The visible hint also names each option.
+priv fn mode_choice(value: str, label: str, drawing: str) -> str {
+    let item = "<label><input type=\"radio\" name=\"theme\" value=\"$value\" autocomplete=\"off\">"
+    item.push(r#"<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">"#)
+    item.push("$drawing</svg><span>$label</span></label>")
+    move item
+}
+
+priv fn mode_picker() -> str {
+    let picker = r#"<div id="mode" role="radiogroup" aria-label="Colour scheme" hidden>"#
+    picker.push(mode_choice("system","System",r#"<rect x="2.5" y="3.5" width="19" height="13" rx="2"/><path d="M12 16.5v4m-4 0h8"/>"#))
+    picker.push(mode_choice("dark","Dark",r#"<path d="M20.7 14.2A9 9 0 0 1 9.8 3.3a9 9 0 1 0 10.9 10.9Z"/>"#))
+    picker.push(mode_choice("light","Light",r#"<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/>"#))
+    picker.push("</div>")
+    move picker
+}
+
+test "the theme picker has three named radio buttons and decorative icons" {
+    let picker = mode_picker()
+    assert picker.contains(r#"role="radiogroup" aria-label="Colour scheme" hidden"#)
+    assert picker.split(r#"type="radio" name="theme""#).len()==4
+    assert picker.split(r#"aria-hidden="true""#).len()==4
+    for name in ["System","Dark","Light"] {
+        let value = std.text.ascii_lower_str(name)
+        assert picker.contains("value=\"$value\"")
+        assert picker.contains("<span>$name</span>")
+    }
+}

@@ -10,7 +10,7 @@ priv fn mode_head() -> str {
   const root = document.documentElement
   const valid = value => value === 'light' || value === 'dark' ? value : 'system'
   let mode = 'system'
-  try { mode = valid(localStorage.getItem(key)) } catch {}
+  let choices = []
   function apply() {
     const active = mode === 'system' ? (system.matches ? 'dark' : 'light') : mode
     root.dataset.theme = active
@@ -18,24 +18,30 @@ priv fn mode_head() -> str {
     const ink = active === 'dark' ? '#ff4b57' : '#a00019'
     const svg = `ICON_SOURCE`
     icon.href = 'data:image/svg+xml,' + encodeURIComponent(svg.replaceAll('currentColor', ink))
+    for (const input of choices) input.checked = input.value === mode
   }
-  apply()
+  function restore() {
+    try { mode = valid(localStorage.getItem(key)) } catch {}
+    apply()
+  }
+  restore()
   system.addEventListener('change', () => { if (mode === 'system') apply() })
   addEventListener('DOMContentLoaded', () => {
-    const select = document.getElementById('mode')
-    select.value = mode
-    select.hidden = false
-    select.addEventListener('change', () => {
-      mode = valid(select.value)
+    const picker = document.getElementById('mode')
+    choices = picker.querySelectorAll('input[name="theme"]')
+    picker.addEventListener('change', event => {
+      mode = valid(event.target.value)
       apply()
       try { localStorage.setItem(key, mode) } catch {}
     })
-    addEventListener('storage', event => {
-      if (event.key !== key && event.key !== null) return
-      mode = valid(event.newValue)
-      select.value = mode
-      apply()
-    })
+    restore()
+    picker.hidden = false
+  })
+  addEventListener('pageshow', event => { if (event.persisted) restore() })
+  addEventListener('storage', event => {
+    if (event.key !== key && event.key !== null) return
+    mode = valid(event.newValue)
+    apply()
   })
 })()
 </script>"#
