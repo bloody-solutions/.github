@@ -1,0 +1,100 @@
+name: Release
+on:
+  workflow_call:
+    inputs:
+      profile:
+        type: string
+        required: true
+      manifests:
+        type: string
+        default: ''
+      binary:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    uses: ./.github/workflows/version.yml
+    with:
+      profile: ${{ inputs.profile }}
+      manifests: ${{ inputs.manifests }}
+
+  package:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.version.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: src
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: bloody-solutions/.github
+          ref: ef270d1288df45e509d7bfdde939ee10f380fdca
+          path: kit
+          persist-credentials: false
+      - if: inputs.profile != 'browser' && matrix.target != 'web-any'
+        uses: anomalyco/blood/.github/actions/setup-blood@c28f09053cb2fdabfd3bd6ee6aa8222ad3614309
+        with:
+          working-directory: ${{ inputs.profile == 'ide' && 'src/desktop' || 'src' }}
+      - if: matrix.target == 'windows-x64'
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: '10.0.x'
+      - if: inputs.profile == 'ide'
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - if: inputs.profile == 'ide' || inputs.profile == 'browser'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - shell: bash
+        env:
+          PROFILE: ${{ inputs.profile }}
+          PRODUCT: ${{ github.event.repository.name }}
+          BINARY: ${{ inputs.binary }}
+          VERSION: ${{ needs.version.outputs.version }}
+          TARGET: ${{ matrix.target }}
+        run: bash kit/release/package.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: package-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  assemble:
+    needs: [version, package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: bloody-solutions/.github
+          ref: ef270d1288df45e509d7bfdde939ee10f380fdca
+          path: kit
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: dist
+      - name: Verify all packages and publish only on a new tag
+        env:
+          PRODUCT: ${{ github.event.repository.name }}
+          VERSION: ${{ needs.version.outputs.version }}
+          MATRIX: ${{ needs.version.outputs.matrix }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+          PUBLISH: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.event.created && !github.event.deleted && !github.event.forced }}
+          GH_TOKEN: ${{ github.ref_type == 'tag' && github.event.created && github.token || '' }}
+        run: bash kit/release/ship.sh
