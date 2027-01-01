@@ -19,7 +19,9 @@
 
 ## Benchmarks
 
-- Publish benchmark results against competing tools in each repository.
+- If other tools solve the same problem, benchmark against them in CI.
+- After each successful benchmark run on the default branch, update the results table in a dedicated `BENCHMARKS.md` file.
+- Keep the last successful results if a run fails.
 - Run the same workload on the same hardware for each tool.
 - Include versions, hardware, commands and results with units.
 - Show where we do better and where we fall short.
