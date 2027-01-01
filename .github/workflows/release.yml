@@ -11,17 +11,14 @@ on:
       binary:
         type: string
         default: ''
-
 permissions:
   contents: read
-
 jobs:
   version:
     uses: ./.github/workflows/version.yml
     with:
       profile: ${{ inputs.profile }}
       manifests: ${{ inputs.manifests }}
-
   package:
     needs: version
     strategy:
@@ -37,13 +34,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: bloody-solutions/.github
-          ref: ef270d1288df45e509d7bfdde939ee10f380fdca
+          ref: e4505f4972a1be4df6b633701d4f925fcc060ac0
           path: kit
           persist-credentials: false
-      - if: inputs.profile != 'browser' && matrix.target != 'web-any'
+      - if: inputs.profile != 'browser' && (matrix.target != 'web-any' || inputs.profile == 'ide')
         uses: anomalyco/blood/.github/actions/setup-blood@c28f09053cb2fdabfd3bd6ee6aa8222ad3614309
         with:
           working-directory: ${{ inputs.profile == 'ide' && 'src/desktop' || 'src' }}
+      - if: inputs.profile == 'ide' && matrix.target == 'web-any'
+        run: sudo apt-get update -qq
+      - if: inputs.profile == 'ide' && matrix.target == 'web-any'
+        run: sudo apt-get install -y --no-install-recommends clang-19 lld-19
       - if: matrix.target == 'windows-x64'
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
         with:
@@ -70,7 +71,6 @@ jobs:
           path: dist/*
           if-no-files-found: error
           retention-days: 7
-
   assemble:
     needs: [version, package]
     runs-on: ubuntu-24.04
