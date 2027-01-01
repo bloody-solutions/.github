@@ -1,0 +1,44 @@
+name: Blood only
+on:
+  workflow_call:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Read the target history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: project
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read the shared checker
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: bloody-solutions/.github
+          ref: 0bc5e132ce81f73e0a278cd0f9f9ca13a4ac4cc3
+          path: guide
+          persist-credentials: false
+      - uses: anomalyco/blood/.github/actions/setup-blood@c28f09053cb2fdabfd3bd6ee6aa8222ad3614309
+        with:
+          version: '0.0.30'
+      - name: Test the rules
+        working-directory: guide/policy
+        run: blood test --engine native
+      - name: Report existing scripts
+        working-directory: guide/policy
+        run: blood run policy.main -- ../../project --report
+      - name: Reject new or expanded scripts
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        working-directory: guide/policy
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: blood run policy.main -- ../../project "$BASE"
