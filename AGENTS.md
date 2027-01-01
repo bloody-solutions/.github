@@ -24,6 +24,19 @@
 - Include versions, hardware, commands and results with units.
 - Show where we do better and where we fall short.
 
+## Versions and releases
+
+- Use [SemVer 2.0.0](https://semver.org/) for each product. Define its public API and CLI in the README.
+- Bump MAJOR for breaking changes, MINOR for compatible features and PATCH for compatible fixes.
+- List every supported OS and CPU architecture pair in the README. Separate build hosts from release targets.
+- Tag the tested commit as `vX.Y.Z`. Match the product version in manifests and binaries.
+- For a preview, use a tag such as `v1.2.0-rc.1` and mark the GitHub Release as a pre-release.
+- Build and test every supported target from that tag. Block publication if any target fails or is missing.
+- Publish one GitHub Release per version. Attach a package or image for every supported pair.
+- Include the product, version, OS and architecture in asset names. List all targets covered by a universal package.
+- Publish platform-independent products once. Document which products are platform-independent.
+- Summarise changes and migration steps. Never replace a published tag or asset.
+
 ## Writing
 
 - Use plain English.
