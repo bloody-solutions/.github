@@ -13,3 +13,7 @@
 ## Performance
 
 <!-- For a performance claim, include the workload, versions, machine and before/after numbers. Otherwise remove this section. -->
+
+## Release
+
+<!-- For releases, give the SemVer tag, supported OS and architecture pairs, test results and matching assets. For other changes, remove this section. -->
