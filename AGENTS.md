@@ -70,7 +70,8 @@
 ## Repository defaults
 
 - Add relevant GitHub topics for the language, purpose and domain.
-- Fill in the About section's Website field with the live project site or its published docs. Check the link.
+- Set Website in GitHub About to the project's live documentation site. Check that the link opens the right docs.
+- Never use README links, repository pages or temporary builds. If no docs site exists, leave Website blank and flag it.
 - Keep shared guidance and GitHub defaults in bloody-solutions/.github.
 - Link to this guide from each repository's AGENTS.md and add its build and test commands.
 - Inherit the shared pull request template and bug and feature forms.
