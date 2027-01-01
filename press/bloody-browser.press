@@ -2,4 +2,4 @@ title = Bloody Browser
 repo = https://github.com/bloody-solutions/bloody-browser
 base = https://bloody-solutions.github.io/bloody-browser
 
-include = BENCHMARK.md, RELEASE.md
+include = BENCHMARKS.md, BENCHMARK.md, RELEASE.md

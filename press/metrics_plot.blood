@@ -67,7 +67,7 @@ priv fn metric_figure(chart: MetricChart) -> Option<str> {
             html.push("<div class=\"metric-work\">$group</div>")
         }
         let width = std.text.fmt_f64_fixed(values[i]/scale*100.0,4)
-        let style = if p.tool==tools[0] { "primary-bar" } else { "other-bar" }
+        let style = if p.tool==tools[0] { "primary-bar" } else if p.tool==tools[1] { "other-bar" } else { "third-bar" }
         html.push("<div class=\"metric-row\"><span>${p.tool}</span>")
         html.push("<span aria-hidden=\"true\" class=\"metric-track\"><i class=\"$style\" style=\"width:$width%\"></i></span>")
         html.push("<span>${p.text} $unit</span></div>")

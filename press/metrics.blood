@@ -63,8 +63,16 @@ priv fn metric_body(p: Page) -> str {
         if (try block.find(METRIC_END)) is .Ok(end) {
             let body = block[0..end].clone()
             if metric_table(body) is .Some(view) {
-                out.push(view)
-                out.push(block[end+METRIC_END.len()..])
+                let tail = block[end+METRIC_END.len()..].clone()
+                if body.starts_with("<tr><th>Main build</th>") {
+                    let (linked,after) = metric_build_links(view,tail,body)
+                    out.push(linked)
+                    out.push(after)
+                } else {
+                    if body.contains(">WASM + Node (ns)</th>") { out = metric_strip_mermaid(out) }
+                    out.push(view)
+                    out.push(tail)
+                }
                 continue
             }
         }

@@ -15,6 +15,7 @@ priv fn metric_css() -> str {
 .metric-track{order:1;width:100%;height:8px;background:var(--line);overflow:hidden}
 .metric-track i{height:100%;display:block;background:var(--red)}
 .metric-track .other-bar{background:var(--copy)}
+.metric-track .third-bar{background:repeating-linear-gradient(115deg,var(--ink) 0 3px,var(--paper) 3px 4px)}
 .metric-axis{font-variant-numeric:tabular-nums}
 @media print{.metric-track{print-color-adjust:exact}}
 @media(max-width:500px){.metric{padding:12px}.metric-row{font-size:13px}}

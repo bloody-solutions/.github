@@ -57,6 +57,8 @@ priv fn metric_rest(rows: Vec<Vec<str>>) -> MetricData {
 
 priv fn metric_data(header: str, rows: Vec<Vec<str>>) -> Option<MetricData> {
     match header {
+        "Query|sqlite3 (ns)|Desktop (ns)|WASM + Node (ns)" => .Some(metric_desktop_sql(rows))
+        "Main build|Browser|Fresh (ms)|Repeat runs in order (ms)|Repeat median (ms)" => metric_builds(rows)
         "Sections|Command|Median|Min|Max|HTML bytes" => metric_runs(rows,"Sections")
         "Run and writer|Median (ms)|Min (ms)|Max (ms)|ZIP bytes" => metric_runs(rows,"Archive")
         "Run|Writer|Median (ms)|Min (ms)|Max (ms)" |

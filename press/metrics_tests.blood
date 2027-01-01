@@ -43,3 +43,33 @@ test "unsupported tables and unsafe samples remain plain Markdown output" {
         assert metric_number(s).is_none()
     }
 }
+
+test "the SQLite comparison preserves the source and only substitutes complete measurements" {
+    let source = "```mermaid\nxychart-beta\nline \"sqlite3\" [1,2]\nline \"Desktop\" [3,4]\n"
+    source.push("line \"WASM + Node\" [5,6]\n```\n\n")
+    source.push("| Query | sqlite3 (ns) | Desktop (ns) | WASM + Node (ns) |\n")
+    source.push("| --- | --- | --- | --- |\n| Id | 1 | 3 | 5 |\n| All | 2 | 4 | 6 |")
+    let p = metric_page("BENCHMARKS.md",source)?
+    let html = metric_body(p)
+    assert !html.contains("xychart-beta") && p.html.contains("xychart-beta")
+    assert html.split("<figure ").len()==2 && html.split("class=\"metric-row\"").len()==7
+    assert html.contains("third-bar") && html.contains("6 ns")
+    let bad = metric_page("BENCHMARKS.md",source.replace("| 5 |","| NA |"))?
+    assert metric_body(bad)==bad.html
+}
+
+test "linked browser build labels use each study's exact reference and trials" {
+    let head = "| Main build | Browser | Fresh (ms) | Repeat runs in order (ms) | Repeat median (ms) |\n"
+    head.push("| --- | --- | ---: | --- | ---: |\n")
+    for item in ["[17d7c68][new]","[f84f653][old]"] {
+        head.push("| $item | A | 12 | 6, 8 | 7 |\n| $item | B | 8 | 6, 4 | 5 |\n")
+    }
+    let base = "https://github.com/bloody-solutions/bloody-browser/actions/runs"
+    head.push("\n[new]: $base/11/job/12\n[old]: $base/21/job/23\n")
+    let html = metric_body(metric_page("BENCHMARKS.md",head)?)
+    assert html.contains("<a href=\"$base/11/job/12\">17d7c68</a>")
+    assert html.contains("<a href=\"$base/21/job/23\">f84f653</a>")
+    assert !html.contains("[new]") && !html.contains("[old]")
+    assert html.contains("Launch 2 · 17d7c68") && html.contains("Launch 1 · f84f653")
+    assert html.split("class=\"metric-row\"").len()==17
+}

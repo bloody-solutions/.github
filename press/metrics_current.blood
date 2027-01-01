@@ -1,0 +1,81 @@
+namespace press
+
+priv fn metric_desktop_sql(rows: Vec<Vec<str>>) -> MetricData {
+    let chart = MetricChart { title: "Median query time", unit: "ns" }
+    for row in rows {
+        metric_add(mut chart,row[0],"Desktop",row[2])
+        metric_add(mut chart,row[0],"sqlite3",row[1])
+        metric_add(mut chart,row[0],"WASM + Node",row[3])
+    }
+    MetricData { charts: [chart] }
+}
+
+// Replace only the redundant SQLite plot, after successfully charting its table.
+priv fn metric_strip_mermaid(html: str) -> str {
+    let start = html.find("<pre><code class=\"language-mermaid\">xychart-beta\n") ?? return html.clone()
+    let close = "</code></pre>\n"
+    let end = std.text.find_from(html,close,start) ?? return html.clone()
+    let code = html[start..end]
+    for name in ["sqlite3","Desktop","WASM + Node"] {
+        if !code.contains("line &quot;$name&quot; [") { return html.clone() }
+    }
+    "${html[0..start]}${html[end+close.len()..]}"
+}
+
+priv fn metric_ref(text: str) -> Option<(str,str)> {
+    if !text.starts_with("[") || !text.ends_with("]") { return .None }
+    let parts = text[1..text.len()-1].clone().split("][")
+    if parts.len()!=2 || parts[0].len()<7 || parts[0].len()>40 || !safe_name(parts[1]) { return .None }
+    for c in parts[0].chars() {
+        if !(c>='0' && c<='9') && !(c>='a' && c<='f') { return .None }
+    }
+    .Some((parts[0].clone(),parts[1].clone()))
+}
+
+priv fn metric_builds(rows: Vec<Vec<str>>) -> Option<MetricData> {
+    let fresh = MetricChart { title: "Fresh profile",unit: "ms" }
+    let median = MetricChart { title: "Repeat median",unit: "ms" }
+    let runs = MetricChart { title: "Repeat launches",unit: "ms" }
+    let n = rows[0][3].split(", ").len()
+    if n==0 || n>16 { return .None }
+    for row in rows {
+        let (label,_) = metric_ref(row[0])?
+        metric_add(mut fresh,label,row[1],row[2])
+        metric_add(mut median,label,row[1],row[4])
+    }
+    for i in 0..n {
+        for row in rows {
+            let (label,_) = metric_ref(row[0])?
+            let samples = row[3].split(", ")
+            if samples.len()!=n { return .None }
+            metric_add(mut runs,"Launch ${i+1} · $label",row[1],samples[i])
+        }
+    }
+    .Some(MetricData { first: 2, charts: [fresh,median,runs] })
+}
+
+// URL and link text must agree and come from the expected repository.
+priv fn metric_build_links(html: str, tail: str, body: str) -> (str,str) {
+    let out = html.clone()
+    let defs: Vec<str> = []
+    let lines = body.lines()
+    for i in 2..lines.len() {
+        let row = metric_cells(lines[i],"td") ?? return (html.clone(),tail.clone())
+        let (sha,name) = metric_ref(row[0]) ?? return (html.clone(),tail.clone())
+        let mark = "[$name]: <a href=\""
+        let at = tail.find(mark) ?? return (html.clone(),tail.clone())
+        let a = at+mark.len()
+        let b = std.text.find_from(tail,"\"",a) ?? return (html.clone(),tail.clone())
+        let url = tail[a..b].clone()
+        if !url.starts_with("https://github.com/bloody-solutions/bloody-browser/actions/runs/") ||
+            !site_url(url) { return (html.clone(),tail.clone()) }
+        let def = "$mark$url\">$url</a>"
+        if !tail.contains(def) { return (html.clone(),tail.clone()) }
+        if !defs.contains(def) { defs.push(def.clone()) }
+        if !html.contains("<td>${row[0]}</td>") { return (html.clone(),tail.clone()) }
+        out = out.replace("<td>${row[0]}</td>","<td><a href=\"$url\">$sha</a></td>")
+    }
+    let refs = std.text.join(defs," ")
+    let after = tail.replace("<p>$refs</p>\n","")
+    (move out,move after)
+}
