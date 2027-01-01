@@ -69,6 +69,8 @@
 
 ## Repository defaults
 
+- Add relevant GitHub topics for the language, purpose and domain.
+- Fill in the About section's Website field with the live project site or its published docs. Check the link.
 - Keep shared guidance and GitHub defaults in bloody-solutions/.github.
 - Link to this guide from each repository's AGENTS.md and add its build and test commands.
 - Inherit the shared pull request template and bug and feature forms.
