@@ -13,13 +13,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  preview:
-    if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
+  build:
     uses: ./.github/workflows/publish-docs.yml
-  publish:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+
+  deploy:
+    if: github.event.repository.private == false && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
-      contents: read
       pages: write
       id-token: write
-    uses: ./.github/workflows/publish-docs.yml
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
