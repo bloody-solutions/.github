@@ -22,11 +22,14 @@
 - If other tools solve the same problem, benchmark against them in CI.
 - Keep benchmark results in `BENCHMARKS.md` as part of each repository's documentation. Link it from the README.
 - Embed one chart per measured property in `BENCHMARKS.md`. Give each solution its own labelled series on that chart.
+- Use inline Mermaid that GitHub renders in Markdown. Never use screenshots or exported chart images.
 - Compare the project and all alternatives on the same axes, scale and units.
 - After a successful CI run on the default branch, update the charts and exact results table together.
 - Keep the last successful results if a run fails.
 - Run the same workload on the same hardware for each tool.
-- Include versions, hardware, commands and results with units.
+- Automate setup, measurement, checks and reporting in Blood. Run the same script locally and in CI.
+- Keep the docs short. Link the Blood script and show one command to reproduce the results.
+- Include versions, hardware and results with units.
 - Label each metric in tables and charts with "Lower is better" or "Higher is better".
 - Show where we do better and where we fall short.
 
