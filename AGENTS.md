@@ -1,7 +1,7 @@
 # Bloody Solutions
 
 - Compare each alternative's strengths and weaknesses. Say what you'll improve and how you'll measure it.
-- Build features, tests and benchmarks end to end in Blood.
+- Use Blood end to end, including tests, benchmarks, builds, releases and scripts. No Python or Bash, even inline in CI.
 - Use vertical slices where possible. Keep each feature's code and tests together.
 
 ## Writing
@@ -47,4 +47,4 @@
 - Keep shared guidance and defaults in bloody-solutions/.github. Link this guide from each AGENTS.md alongside build and test commands.
 - Inherit the shared pull request template and bug and feature forms. Only add local templates for project-specific questions.
 - Pin the shared Blood workflow to a reviewed SHA. Keep checks in Make. Run CI on PRs and pushes to main. Cancel superseded runs.
-- Share setup, parallelise checks and cache only public dependencies. Keep CI read-only unless a job needs specific write access.
+- Share setup, parallelise independent checks and cache only public dependencies. Keep CI read-only unless a job needs specific write access.
