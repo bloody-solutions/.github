@@ -49,7 +49,8 @@ test "Git records preserve unusual names, use object IDs and reject incomplete d
     let delta = changes(":000000 100755 $zero $id A\0new name\ncheck.sh\0")?
     assert delta.len() == 1 && delta[0].previous.is_empty() && delta[0].current == id
     assert delta[0].path == "new name\ncheck.sh"
-    assert inventory("100644 blob $id\tx\ty\0")?[0].path == "x\ty"
+    let tree = inventory("100644 blob $id\tx\ty\0")?
+    assert tree[0].path == "x\ty"
     assert !object_id("HEAD") && !object_id("--help")
     assert (try changes(":bad\0path\0")).is_err()
     assert (try changes("unfinished")).is_err()

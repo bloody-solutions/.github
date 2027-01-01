@@ -34,7 +34,7 @@ priv fn invokes_script(line: str) -> bool {
 
 priv fn shebang(line: str) -> bool {
     if !line.starts_with("#!") { return false }
-    invokes_script(std.text.ascii_lower_str(line[2..line.len()]))
+    invokes_script(std.text.ascii_lower_str(line[2..line.len()].clone()))
 }
 
 priv fn logic(raw: str) -> bool {

@@ -29,7 +29,7 @@ priv fn files(root: str, base: str) -> Vec<Change>
     if base == "--report" || base.replace("0", "").is_empty() {
         return inventory(git(root, ["ls-tree", "-r", "-z", "--full-tree", "HEAD"], false, false)?)?
     }
-    let args = ["diff-tree", "-r", "-z", "--no-commit-id", "--raw", "--no-abbrev", "--no-renames",
+    let args: Vec<str> = ["diff-tree", "-r", "-z", "--no-commit-id", "--raw", "--no-abbrev", "--no-renames",
         "--no-ext-diff", "--no-textconv", "--diff-filter=AMT", base.clone(), "HEAD", "--"]
     changes(git(root, args, false, false)?)?
 }
