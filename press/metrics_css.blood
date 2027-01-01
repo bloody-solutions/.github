@@ -1,0 +1,22 @@
+namespace press
+
+priv fn metric_css() -> str {
+    r#"
+.metric,.metric-rule{font:500 14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+.metric{margin:20px 0;padding:16px 18px;background:var(--panel,var(--paper));border:1px solid var(--line);border-radius:8px;break-inside:avoid}
+.metric figcaption,.metric-axis{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.metric figcaption{font-size:16px;color:var(--ink);margin-bottom:13px}
+.metric figcaption span,.metric-rule,.metric-axis{color:var(--copy);font-size:12px}
+.metric-rule{display:block;white-space:nowrap;margin-top:3px}
+.metric-work{margin:16px 0 5px;padding-top:10px;border-top:1px solid var(--line);font-weight:700;color:var(--ink)}
+.metric figcaption+.metric-work{margin-top:0}
+.metric-row{display:flex;justify-content:space-between;gap:4px 8px;flex-wrap:wrap;color:var(--copy);margin:7px 0 10px}
+.metric-row span:last-child{font-variant-numeric:tabular-nums;font-weight:650;color:var(--ink)}
+.metric-track{order:1;width:100%;height:8px;background:var(--line);overflow:hidden}
+.metric-track i{height:100%;display:block;background:var(--red)}
+.metric-track .other-bar{background:var(--copy)}
+.metric-axis{font-variant-numeric:tabular-nums}
+@media print{.metric-track{print-color-adjust:exact}}
+@media(max-width:500px){.metric{padding:12px}.metric-row{font-size:13px}}
+"#
+}

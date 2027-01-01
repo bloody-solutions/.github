@@ -1,0 +1,45 @@
+namespace press
+
+priv fn metric_page(path: str,raw: str) -> Page fails { Invalid } {
+    let p = Page { src: path.clone(),url: "results.html",raw: raw.clone() }
+    render(mut p,Context { src: path.clone(),root: "" })?
+    move p
+}
+
+test "all tools share one linear scale per property and keep the original cells" {
+    let md = "## Results\n\n| Run | Command | Median (ms) | Min (ms) | Max (ms) |\n"
+    md.push("| --- | --- | ---: | ---: | ---: |\n")
+    md.push("| 1 | A | 2.500 | 1 | 3 |\n| 1 | B | 10 | 4 | 15 |\n\nAfter.")
+    let p = metric_page("BENCHMARKS.md",md)?
+    let body = metric_body(p)
+    assert body.starts_with("<h2 id=\"results\">Results</h2>") && body.ends_with("<p>After.</p>\n")
+    assert body.split("<figure ").len()==4 && body.split("Lower is better").len()==7
+    assert body.contains("width:25.0000%") && body.contains("width:100.0000%")
+    assert body.contains("2.500 ms") && body.contains(p.html.split("<tbody>")[1])
+    let updated = metric_page("BENCHMARKS.md",md.replace("2.500","5.000"))?
+    assert metric_body(updated).contains("width:50.0000%")
+}
+
+test "time units stay local to each comparison and browser trials stay paired" {
+    let md = "| Browser | Fresh (ms) | Repeat launches in order (ms) | Repeat median (ms) |\n"
+    md.push("| --- | --- | --- | --- |\n| A | 20 | 2, 4, 3 | 3 |\n| B | 30 | 4, 9, 6 | 6 |\n")
+    let html = metric_body(metric_page("BENCHMARK.md",md)?)
+    assert html.contains("Fresh profile (ms)") && html.contains("Repeat median (ms)")
+    assert html.contains("Launch 3") && html.split("class=\"metric-row\"").len()==11
+    let query = "| Query | sqlite3 (ns) | bloody-sqlite (ns) | Time vs sqlite3 |\n"
+    query.push("| --- | --- | --- | --- |\n| a | 1,000 | 900 | 10% less |\n| b | 2,000 | 2,400 | 20% more |")
+    let sql = metric_body(metric_page("BENCHMARKS.md",query)?)
+    assert sql.contains("Median query time (ns)") && sql.contains("2,400 ns") && sql.contains("10% less")
+}
+
+test "unsupported tables and unsafe samples remain plain Markdown output" {
+    let other = metric_page("BENCHMARKS.md","| A | B | C |\n|---|---|---|\n| 1 | 2 | 3 |\n| 4 | 5 | 6 |")?
+    assert metric_body(other)==other.html
+    let md = "| Browser | Fresh (ms) | Repeat median (ms) |\n| --- | --- | --- |\n"
+    md.push("| One | n/a | 3 |\n| Two | 4 | 6 |")
+    let bad = metric_page("BENCHMARK.md",md)?
+    assert metric_body(bad)==bad.html
+    for s in ["","1,0","1,2.0","-4","NaN","Inf","1%","1e4","1.2.3","1.2,345","100;z"] {
+        assert metric_number(s).is_none()
+    }
+}

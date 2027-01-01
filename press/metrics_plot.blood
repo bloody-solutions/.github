@@ -1,0 +1,77 @@
+namespace press
+
+// Keep the two browser studies on separate axes. Their timers differ.
+priv fn metric_browser(rows: Vec<Vec<str>>, old: bool) -> Option<MetricData> {
+    let fresh = MetricChart { title: "Fresh profile",unit: "ms" }
+    let median = MetricChart { title: "Repeat median",unit: "ms" }
+    let runs = MetricChart { title: "Repeat launches",unit: "ms" }
+    for row in rows {
+        let start = if old { std.text.strip_suffix(row[1]," ms") ?? return .None } else { row[1].clone() }
+        let last = row[row.len()-1]
+        let end = if old { std.text.strip_suffix(last," ms") ?? return .None } else { last.clone() }
+        metric_add(mut fresh,"",row[0],start)
+        metric_add(mut median,"",row[0],end)
+    }
+    let set = MetricData { charts: [fresh,median] }
+    if rows[0].len()==4 {
+        let n = rows[0][2].split(", ").len()
+        if n>16 || n<1 { return .None }
+        for i in 0..n {
+            for row in rows {
+                let samples = row[2].split(", ")
+                if samples.len()!=n { return .None }
+                metric_add(mut runs,"Launch ${i+1}",row[0],samples[i])
+            }
+        }
+        set.charts.push(move runs)
+    }
+    .Some(move set)
+}
+
+priv fn metric_number(text: str) -> Option<f64> {
+    let pair = text.split(".")
+    if pair.len()>2 || text.len()>22 { return .None }
+    let groups = pair[0].split(",")
+    for i in 0..groups.len() {
+        let n = groups[i].len()
+        if n==0 || (i>0 && n!=3) || (groups.len()>1 && i==0 && n>3) { return .None }
+    }
+    if pair.len()==2 && (pair[1].contains(",") || pair[1].is_empty()) { return .None }
+    let raw = text.replace(",","")
+    for i in 0..raw.len() {
+        if raw.byte(i)!='.' && !std.text.is_ascii_digit(raw.byte(i)) { return .None }
+    }
+    try std.num.parse_f64(raw)
+}
+
+priv fn metric_figure(chart: MetricChart) -> Option<str> {
+    let scale = 0.0
+    let ceiling = "0"
+    let tools: Vec<str> = []
+    let values: Vec<f64> = []
+    for p in chart.points {
+        let v = metric_number(p.text)?
+        if v>scale { scale = v; ceiling = p.text.clone() }
+        if !tools.contains(p.tool) { tools.push(p.tool.clone()) }
+        values.push(v)
+    }
+    if tools.len()<2 || scale==0.0 { return .None }
+    let unit = chart.unit
+    let html = "<figure class=\"metric\"><figcaption><strong>${chart.title} ($unit)</strong>"
+    html.push("<span>Lower is better</span></figcaption>")
+    let group = ""
+    for i in 0..chart.points.len() {
+        let p = chart.points[i]
+        if group!=p.group {
+            group = p.group.clone()
+            html.push("<div class=\"metric-work\">$group</div>")
+        }
+        let width = std.text.fmt_f64_fixed(values[i]/scale*100.0,4)
+        let style = if p.tool==tools[0] { "primary-bar" } else { "other-bar" }
+        html.push("<div class=\"metric-row\"><span>${p.tool}</span>")
+        html.push("<span aria-hidden=\"true\" class=\"metric-track\"><i class=\"$style\" style=\"width:$width%\"></i></span>")
+        html.push("<span>${p.text} $unit</span></div>")
+    }
+    html.push("<div class=\"metric-axis\" aria-hidden=\"true\"><span>0</span><span>$ceiling $unit</span></div></figure>\n")
+    .Some(move html)
+}

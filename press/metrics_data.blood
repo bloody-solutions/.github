@@ -1,0 +1,73 @@
+namespace press
+
+priv struct MetricPoint { group: str, tool: str, text: str }
+priv struct MetricChart { title: str, unit: str, points: Vec<MetricPoint> = [] }
+priv struct MetricData { charts: Vec<MetricChart> = [], first: u64 = 1, unit: str = "" }
+
+priv fn metric_add(mut chart: MetricChart, group: str, tool: str, value: str) {
+    chart.points.push(MetricPoint { group: group.clone(),tool: tool.clone(),text: value.clone() })
+}
+
+priv fn metric_runs(rows: Vec<Vec<str>>, kind: str) -> Option<MetricData> {
+    let press_site = kind=="Sections"
+    let factory = kind=="Archive"
+    let set = MetricData { first: if factory { 1 } else { 2 },unit: if press_site { "ms" } else { "" } }
+    for name in ["Median time","Minimum time","Maximum time"] {
+        set.charts.push(MetricChart { title: name.clone(),unit: "ms" })
+    }
+    if press_site || factory {
+        set.charts.push(MetricChart { title: if factory { "ZIP size" } else { "HTML size" },unit: "bytes" })
+    }
+    for row in rows {
+        let group = if press_site { "${row[0]} sections" } else { "Run ${row[0]}" }
+        let tool = row[1].clone()
+        if factory {
+            let pair = std.text.splitn(row[0],". ",2)
+            if pair.len()!=2 || pair[1].is_empty() { return .None }
+            group = "Run ${pair[0]}"
+            tool = pair[1].clone()
+        }
+        for i in 0..set.charts.len() { metric_add(mut set.charts[i],group,tool,row[set.first+i]) }
+    }
+    .Some(move set)
+}
+
+priv fn metric_sql(rows: Vec<Vec<str>>, tool: str) -> MetricData {
+    let chart = MetricChart { title: "Median query time",unit: "ns" }
+    for row in rows {
+        metric_add(mut chart,row[0],tool,row[2])
+        metric_add(mut chart,row[0],"sqlite3",row[1])
+    }
+    MetricData { charts: [chart] }
+}
+
+priv fn metric_rest(rows: Vec<Vec<str>>) -> MetricData {
+    let set = MetricData { unit: "µs" }
+    for name in ["Median time","95th percentile time"] {
+        let chart = MetricChart { title: name.clone(),unit: "µs" }
+        let col = 1+2*set.charts.len()
+        for row in rows {
+            metric_add(mut chart,row[0],"Bloody Restish",row[col])
+            metric_add(mut chart,row[0],"Restish",row[col+1])
+        }
+        set.charts.push(move chart)
+    }
+    move set
+}
+
+priv fn metric_data(header: str, rows: Vec<Vec<str>>) -> Option<MetricData> {
+    match header {
+        "Sections|Command|Median|Min|Max|HTML bytes" => metric_runs(rows,"Sections")
+        "Run and writer|Median (ms)|Min (ms)|Max (ms)|ZIP bytes" => metric_runs(rows,"Archive")
+        "Run|Writer|Median (ms)|Min (ms)|Max (ms)" |
+        "Run|Command|Median (ms)|Min (ms)|Max (ms)" => metric_runs(rows,"Run")
+        "Query|sqlite3 (ns)|bloody-sqlite (ns)|Time vs sqlite3" => .Some(metric_sql(rows,"bloody-sqlite"))
+        "Query|sqlite3 (ns)|bloody-sqlite-browser (ns)|Time vs sqlite3" =>
+            .Some(metric_sql(rows,"bloody-sqlite-browser"))
+        "Workload|Bloody Restish median|Restish median|Bloody Restish p95|Restish p95" => .Some(metric_rest(rows))
+        "Browser|Fresh (ms)|Repeat launches in order (ms)|Repeat median (ms)" |
+        "Browser|Fresh (ms)|Repeat median (ms)" => metric_browser(rows,false)
+        "Browser|Fresh profile|Three repeat launches (ms)|Repeat median" => metric_browser(rows,true)
+        _ => .None
+    }
+}

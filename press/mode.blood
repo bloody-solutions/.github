@@ -1,0 +1,50 @@
+namespace press
+
+// Only the colour preference needs browser APIs. No page content enters this script.
+priv fn mode_head() -> str {
+    let source = r#"<script>
+(() => {
+  const key = 'bloody-solutions.docs.colour'
+  const system = matchMedia('(prefers-color-scheme: dark)')
+  const icon = document.querySelector('link[rel="icon"]')
+  const root = document.documentElement
+  const valid = value => value === 'light' || value === 'dark' ? value : 'system'
+  let mode = 'system'
+  try { mode = valid(localStorage.getItem(key)) } catch {}
+  function apply() {
+    const active = mode === 'system' ? (system.matches ? 'dark' : 'light') : mode
+    root.dataset.theme = active
+    root.style.colorScheme = active
+    const ink = active === 'dark' ? '#ff4b57' : '#a00019'
+    const svg = `ICON_SOURCE`
+    icon.href = 'data:image/svg+xml,' + encodeURIComponent(svg.replaceAll('currentColor', ink))
+  }
+  apply()
+  system.addEventListener('change', () => { if (mode === 'system') apply() })
+  addEventListener('DOMContentLoaded', () => {
+    const select = document.getElementById('mode')
+    select.value = mode
+    select.hidden = false
+    select.addEventListener('change', () => {
+      mode = valid(select.value)
+      apply()
+      try { localStorage.setItem(key, mode) } catch {}
+    })
+    addEventListener('storage', event => {
+      if (event.key !== key && event.key !== null) return
+      mode = valid(event.newValue)
+      select.value = mode
+      apply()
+    })
+  })
+})()
+</script>"#
+    source.replace("ICON_SOURCE",LOGO.replace("<svg ","<svg xmlns=\"http://www.w3.org/2000/svg\" "))
+}
+
+test "initial mode uses system preference and the icon follows the active colour" {
+    let head = mode_head()
+    assert head.contains("prefers-color-scheme: dark") && head.contains("localStorage.setItem")
+    assert head.contains("data:image/svg+xml,") && !head.contains("ICON_SOURCE")
+    assert head.contains("http://www.w3.org/2000/svg")
+}

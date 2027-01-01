@@ -1,0 +1,22 @@
+namespace press
+
+// These Bloide links omit the trailing slash. GitHub needs tree URLs for
+// directories without a published README, even when their names have no slash.
+priv fn project_body(site: Site,p: Page) -> str {
+    let source = metric_body(p)
+    if site.repo!="https://github.com/bloody-solutions/bloody-ide" { return move source }
+    for path in ["wasm-port","browser/host/blood-ui","browser/host/blood-format","browser/host/web-tools/launcher"] {
+        let href = "href=\"${site.repo}"
+        let target = "${site.branch}/$path\""
+        source = source.replace("$href/blob/$target","$href/tree/$target")
+    }
+    move source
+}
+
+test "published directory links point at trees and leave nested files alone" {
+    let site = Site { repo: "https://github.com/bloody-solutions/bloody-ide" }
+    let html = "<a href=\"${site.repo}/blob/main/wasm-port\"></a><a href=\"${site.repo}/blob/main/wasm-port/a\"></a>"
+    let p = Page { src: "README.md",url: "index.html",html }
+    let text = project_body(site,p)
+    assert text.contains("/tree/main/wasm-port\"") && text.contains("/blob/main/wasm-port/a")
+}

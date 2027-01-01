@@ -1,0 +1,56 @@
+namespace press
+
+// Keep real, selectable text for every title. Scale long lines independently.
+priv fn poster_line(line: str) -> str {
+    let n = line.len()
+    let kind = if n<=7 { "short" } else if n<=10 { "medium" }
+        else if n<=14 { "long" } else if n<=19 { "full" } else { "wrap" }
+    "<span class=\"$kind\">${html_escape(line)}</span>"
+}
+
+priv fn masthead(title: str,label: str,below: str) -> str {
+    let name = std.text.ascii_lower_str(title)
+    let split = title.contains("|")
+    let parts = std.text.splitn(title,"|",2)
+    if !split && (name.starts_with("bloody ") || name.starts_with("bloody-")) {
+        parts = ["Bloody",title[7..].clone().replace("-"," ")]
+    }
+    let id = html_escape(slug(title))
+    let out = "<section class=\"hero\"><div class=\"bill\"><div class=\"kicker\">$label</div>"
+    out.push("<h1 id=\"$id\">${poster_line(parts[0].trim())}")
+    if parts.len()==2 { out.push(" ${poster_line(parts[1].trim())}") }
+    out.push("</h1>$below</div>$COVER</section>")
+    move out
+}
+
+priv fn guides(book: Book) -> str {
+    let out = "<section id=\"guides\"><div class=\"line\"><h2>Guides</h2></div><div class=\"cards\">"
+    for i in 1..book.first_post {
+        let p = book.pages[i]
+        out.push("<a class=\"card\" href=\"${p.url}\">${glyph(i)}$ARROW")
+        out.push("<h3>${html_escape(p.title)}</h3><p>${html_escape(p.desc)}</p></a>")
+    }
+    out.push("</div></section>")
+    move out
+}
+
+priv fn home(book: Book) -> str {
+    let site = book.site
+    let hero = if site.headline.is_empty() { site.title.clone() } else { site.headline.clone() }
+    let below = "<p>${html_escape(site.desc)}</p><div class=\"actions\">"
+    if book.first_post>1 {
+        below.push("<a class=\"primary\" href=\"${book.pages[1].url}\">Get started $ARROW</a>")
+    }
+    if book.pages.len()>book.first_post {
+        below.push("<a class=\"secondary\" href=\"blog/index.html\">Read the blog</a>")
+    }
+    below.push("</div>")
+    let out = "<div class=\"wide\">${masthead(hero,"Bloody Solutions",below)}"
+    if book.first_post>1 { out.push(guides(book)) }
+    if book.pages.len()>book.first_post {
+        out.push("<section><div class=\"line\"><h2>Latest posts</h2><a href=\"blog/index.html\">All posts $ARROW</a></div>")
+        out.push("${articles(book,"",3)}</section>")
+    }
+    out.push("<article class=\"prose about\">${book.pages[0].html}</article></div>")
+    move out
+}

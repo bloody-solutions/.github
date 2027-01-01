@@ -1,0 +1,75 @@
+namespace press
+
+// Parse only the tables emitted by the Press renderer. Unknown schemas and
+// incomplete samples stay untouched. Keep the original result rows verbatim.
+priv const METRIC_TABLE: str = "<div class=\"table-wrap\"><table><thead>\n"
+priv const METRIC_END: str = "</tbody></table></div>\n"
+
+priv fn metric_cells(line: str, tag: str) -> Option<Vec<str>> {
+    if !line.starts_with("<tr>") || !line.ends_with("</tr>") { return .None }
+    let parts = line[4..line.len()-5].clone().split("</$tag>")
+    if parts.len()<4 || parts.len()>8 || !parts[parts.len()-1].is_empty() { return .None }
+    let row: Vec<str> = []
+    for i in 0..parts.len()-1 {
+        let start = parts[i].find(">") ?? return .None
+        let text = parts[i][start+1..].trim().replace("<code>","").replace("</code>","")
+        // Text is already escaped. Never insert it into an attribute.
+        if text.is_empty() || text.len()>180 || text.contains("<") || text.contains("|") { return .None }
+        row.push(move text)
+    }
+    .Some(move row)
+}
+
+priv fn metric_headers(line: str, start: u64, unit: str) -> str {
+    let parts = line.split("</th>")
+    let out = ""
+    for i in 0..parts.len()-1 {
+        out.push(parts[i])
+        if i>=start {
+            if !unit.is_empty() && (unit=="µs" || i<5) { out.push(" ($unit)") }
+            out.push("<small class=\"metric-rule\">Lower is better</small>")
+        }
+        out.push("</th>")
+    }
+    move out
+}
+
+priv fn metric_table(body: str) -> Option<str> {
+    let lines = body.lines()
+    if lines.len()<4 || lines.len()>66 || lines[1]!="</thead><tbody>" { return .None }
+    let head = metric_cells(lines[0],"th")?
+    let rows: Vec<Vec<str>> = []
+    for i in 2..lines.len() {
+        let row = metric_cells(lines[i],"td")?
+        if row.len()!=head.len() { return .None }
+        rows.push(move row)
+    }
+    let set = metric_data(std.text.join(head,"|"),rows)?
+    let out = ""
+    for graph in set.charts { out.push(metric_figure(graph)?) }
+    let labelled = metric_headers(lines[0],set.first,set.unit)
+    out.push("$METRIC_TABLE$labelled${body[lines[0].len()..]}$METRIC_END")
+    .Some(move out)
+}
+
+priv fn metric_body(p: Page) -> str {
+    if p.src!="BENCHMARKS.md" && p.src!="BENCHMARK.md" && p.src!="bench/README.md" && p.src!="README.md" {
+        return p.html.clone()
+    }
+    let parts = p.html.split(METRIC_TABLE)
+    let out = parts[0].clone()
+    for i in 1..parts.len() {
+        let block = parts[i]
+        if (try block.find(METRIC_END)) is .Ok(end) {
+            let body = block[0..end].clone()
+            if metric_table(body) is .Some(view) {
+                out.push(view)
+                out.push(block[end+METRIC_END.len()..])
+                continue
+            }
+        }
+        out.push(METRIC_TABLE)
+        out.push(block)
+    }
+    move out
+}
