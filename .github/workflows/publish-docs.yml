@@ -30,7 +30,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: bloody-solutions/.github
-          ref: ${{ github.repository == 'bloody-solutions/.github' && github.sha || '4c6e9b2515eff632fde623b8c3a028babd609b21' }}
+          ref: ${{ github.repository == 'bloody-solutions/.github' && github.sha || '8cb14fe98c2110c2042ff0f15aa8974beaafdb3b' }}
           path: shared
           persist-credentials: false
       - uses: anomalyco/blood/.github/actions/setup-blood@c28f09053cb2fdabfd3bd6ee6aa8222ad3614309 # v0.0.30
