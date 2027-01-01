@@ -1,0 +1,76 @@
+name: Version
+on:
+  push:
+    branches: [main]
+    paths: ['release/**', '.github/workflows/version.yml']
+  pull_request:
+    paths: ['release/**', '.github/workflows/version.yml']
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      manifests:
+        type: string
+        default: ''
+      profile:
+        type: string
+        default: ''
+    outputs:
+      version:
+        value: ${{ jobs.validate.outputs.version }}
+      prerelease:
+        value: ${{ jobs.validate.outputs.prerelease }}
+      matrix:
+        value: ${{ jobs.validate.outputs.matrix }}
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.gate.outputs.version }}
+      prerelease: ${{ steps.gate.outputs.prerelease }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    env:
+      BLOOD_CC: /usr/bin/clang-19
+      CLANG: /usr/bin/clang-19
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: bloody-solutions/.github
+          ref: ${{ github.repository == 'bloody-solutions/.github' && github.sha || '89d564d1c54b6c27972593132779717c7ddf3407' }}
+          path: kit
+          persist-credentials: false
+      - if: inputs.manifests != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: src
+          persist-credentials: false
+      - run: |
+          if ! command -v clang-19; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends clang-19 lld-19
+          fi
+      - uses: anomalyco/blood/.github/actions/setup-blood@c28f09053cb2fdabfd3bd6ee6aa8222ad3614309
+        with:
+          working-directory: kit/release
+      - name: Test the SemVer parser
+        working-directory: kit/release
+        run: |
+          blood check
+          blood test --engine native
+          blood build -o ./gate
+          ./gate v1.2.3-rc.1+build 1.2.3-rc.1+build | grep -Fx prerelease=true
+          if ./gate v1.2.3 1.2.4; then exit 1; fi
+      - id: gate
+        working-directory: kit/release
+        env:
+          MANIFESTS: ${{ inputs.manifests }}
+        run: bash version.sh
+      - id: plan
+        if: inputs.profile != ''
+        env:
+          PROFILE: ${{ inputs.profile }}
+        run: bash kit/release/plan.sh
