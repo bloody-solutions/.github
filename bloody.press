@@ -1,0 +1,4 @@
+title = Bloody Solutions
+base = https://bloody-solutions.github.io/.github
+repo = https://github.com/bloody-solutions/.github
+include = PUBLISHING.md, AGENTS.md, release/README.md
