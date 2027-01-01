@@ -1,0 +1,5 @@
+Package {
+    name: "release_gate"
+    entry: "release_gate.main"
+    toolchain: "0.0.30"
+}

@@ -1,0 +1,72 @@
+namespace release_gate
+
+priv struct Invalid { priv message: str }
+
+// Check digits directly. SemVer does not limit the size of a component.
+priv fn valid_core(core: str) -> bool {
+    let fields = core.split(".")
+    if fields.len() != 3 { return false }
+    for field in fields {
+        if field.is_empty() || (field.len() > 1 && field.starts_with("0")) { return false }
+        for i in 0..field.len() {
+            if !std.text.is_ascii_digit(field.byte(i)) { return false }
+        }
+    }
+    true
+}
+
+priv fn valid_suffix(text: str, prerelease: bool) -> bool {
+    for part in text.split(".") {
+        if part.is_empty() { return false }
+        let numeric = true
+        for i in 0..part.len() {
+            let b = part.byte(i)
+            if !std.text.is_ascii_alnum(b) && b != '-' { return false }
+            if !std.text.is_ascii_digit(b) { numeric = false }
+        }
+        if prerelease && numeric && part.len() > 1 && part.starts_with("0") { return false }
+    }
+    true
+}
+
+priv fn gate(args: Vec<str>) -> str fails { Invalid } {
+    if args.is_empty() || !args[0].starts_with("v") {
+        fail Invalid { message: "Expected a v-prefixed release tag" }
+    }
+    let tag = args[0].clone()
+    let version = tag[1..tag.len()].clone()
+    let parts = version.split("+")
+    if parts.len() > 2 || (parts.len() == 2 && !valid_suffix(parts[1], false)) {
+        fail Invalid { message: "Invalid SemVer build metadata" }
+    }
+    let core = parts[0].clone()
+    let preview = core.contains("-")
+    if preview {
+        let pair = core.split_once("-") catch {
+            _ => fail Invalid { message: "Missing pre-release separator" }
+        }
+        if !valid_suffix(pair.after, true) {
+            fail Invalid { message: "Invalid SemVer pre-release" }
+        }
+        core = pair.before.clone()
+    }
+    if !valid_core(core) { fail Invalid { message: "Expected MAJOR.MINOR.PATCH" } }
+    for i in 1..args.len() {
+        if args[i] != version {
+            fail Invalid { message: "Product version $i does not match the tag" }
+        }
+    }
+    let flag = if preview { "true" } else { "false" }
+    "version=$version\nprerelease=$flag\n"
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let output = gate(std.os.args()) catch {
+        Invalid { message } => {
+            std.sys.Stdio.eprintln(message)
+            return 2
+        }
+    }
+    std.sys.Stdio.write_out(output)?
+    0
+}

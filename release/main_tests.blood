@@ -1,0 +1,33 @@
+namespace release_gate
+
+test "emit exactly two Actions outputs for stable and preview releases" {
+    assert gate(["v0.0.0"])? == "version=0.0.0\nprerelease=false\n"
+    assert gate(["v1.2.3", "1.2.3", "1.2.3"])? == "version=1.2.3\nprerelease=false\n"
+    assert gate(["v1.2.3+sha-1.007"])? == "version=1.2.3+sha-1.007\nprerelease=false\n"
+    assert gate(["v2.0.0-rc.1+abc", "2.0.0-rc.1+abc"])? == "version=2.0.0-rc.1+abc\nprerelease=true\n"
+}
+
+test "allow large components, hyphens and nonnumeric identifiers starting with zero" {
+    let v = "18446744073709551616.4.0-00a.0.x-y.-+002"
+    assert gate(["v$v", v.clone()])? == "version=$v\nprerelease=true\n"
+}
+
+test "reject malformed tags and output injection" {
+    assert (try gate([])).is_err()
+    let invalid: Vec<str> = [
+        "", "v", "V1.2.3", "1.2.3", "vv1.2.3", "v1.2", "v1.2.3.4", "v1..3", "v+1.2.3",
+        "v01.2.3", "v1.02.3", "v1.2.03", "v1.2.3-00", "v1.2.3-rc.01", "v1.2.3-",
+        "v1.2.3-.x", "v1.2.3-x.", "v1.2.3-a..b", "v1.2.3+", "v1.2.3+a+b", "v1.2.3+0.",
+        "v1.2.3+..", "v1.2.3+é", "v1.2.3-rc_1", " v1.2.3", "v1.2.3 ", "v1.2.3\n",
+        "v1.2.3+a\nprerelease=true", "v1.2.3-rc\r", "v1.2.3+foo/bar",
+    ]
+    for tag in invalid { assert (try gate([tag.clone()])).is_err() }
+}
+
+test "all manifest versions must match exactly, including metadata" {
+    assert (try gate(["v1.2.3", "1.2.3", "1.2.4"])).is_err()
+    assert (try gate(["v1.2.3", "v1.2.3"])).is_err()
+    assert (try gate(["v1.2.3", ""])).is_err()
+    assert (try gate(["v1.2.3+001", "1.2.3+1"])).is_err()
+    assert (try gate(["v1.2.3-rc.1", "1.2.3"])).is_err()
+}
