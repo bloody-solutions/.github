@@ -47,6 +47,12 @@
 - Keep one idea per bullet.
 - Cut jargon, filler and repetition.
 
+## Documentation design
+
+- Give docs the Bloody look of 1990s horror film posters.
+- Use bold titles, deep shadows and blood-red accents against black and bone white.
+- Keep film grain and distressed lettering out of body text, code, tables and charts.
+
 ## Repository defaults
 
 - Keep shared guidance and GitHub defaults in bloody-solutions/.github.
