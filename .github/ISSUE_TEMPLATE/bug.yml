@@ -1,0 +1,38 @@
+name: Bug report
+description: Share a reproducible problem and what you expected.
+body:
+  - type: markdown
+    attributes:
+      value: Remove credentials, tokens and personal data from examples and logs.
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce this?
+      description: Include the smallest input and steps that show the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened?
+      description: Include relevant output, error messages or a screenshot.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Which release or commit did you use?
+      placeholder: Version, tag or commit SHA
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: What did you run it on?
+      description: Include the operating system, CPU architecture and Blood version if available.

@@ -1,0 +1,27 @@
+name: Feature request
+description: Propose an improvement and explain how to tell if it works.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe a concrete task and where you get stuck.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a good result look like?
+      description: An example input and expected output can help.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What alternatives have you tried?
+      description: Mention any useful workarounds and their trade-offs.
+  - type: textarea
+    id: checks
+    attributes:
+      label: How could we verify the improvement?
+      description: Suggest a test or a workload and a metric to compare.
