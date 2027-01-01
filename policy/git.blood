@@ -1,0 +1,35 @@
+namespace policy
+
+// Read committed objects only. Never invoke a shell, hooks, external diffs or filters.
+priv fn git(root: str, args: Vec<str>, blob: bool, named: bool) -> str
+    needs { std.sys.Process } fails { Invalid, std.sys.IoError } {
+    let cmd = std.sys.command("git")
+    cmd.cwd = root.clone()
+    cmd.env = .Some(["PATH=/usr/bin:/bin", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
+        "GIT_TERMINAL_PROMPT=0", "GIT_ALLOW_PROTOCOL=", "GIT_NO_LAZY_FETCH=1"])
+    cmd.args = ["--no-pager", "--no-replace-objects", "-c", "core.hooksPath=/dev/null",
+        "-c", "core.fsmonitor=false"]
+    for arg in args { cmd.args.push(arg.clone()) }
+    let out = std.sys.run_bytes(cmd, 16777216)?
+    if out.status != (std.sys.Exit.Code { code: 0 }) {
+        fail Invalid { message: "Git read failed. Fetch the base and HEAD commits." }
+    }
+    if blob && !named && (out.stdout.len() < 2 || out.stdout[0] != 35 || out.stdout[1] != 33) {
+        return ""
+    }
+    if out.truncated { fail Invalid { message: "Git output exceeds 16 MiB." } }
+    std.text.from_utf8(out.stdout) ?? fail Invalid { message: "Expected UTF-8 paths and scripts." }
+}
+
+priv fn files(root: str, base: str) -> Vec<Change>
+    needs { std.sys.Process } fails { Invalid, std.sys.IoError } {
+    if base != "--report" && !object_id(base) {
+        fail Invalid { message: "Expected a full base commit SHA or --report." }
+    }
+    if base == "--report" || base.replace("0", "").is_empty() {
+        return inventory(git(root, ["ls-tree", "-r", "-z", "--full-tree", "HEAD"], false, false)?)?
+    }
+    let args = ["diff-tree", "-r", "-z", "--no-commit-id", "--raw", "--no-abbrev", "--no-renames",
+        "--no-ext-diff", "--no-textconv", "--diff-filter=AMT", base.clone(), "HEAD", "--"]
+    changes(git(root, args, false, false)?)?
+}

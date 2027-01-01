@@ -1,0 +1,55 @@
+namespace policy
+
+priv fn script_file(name: str) -> bool {
+    for suffix in [".sh", ".bash", ".zsh", ".ksh", ".fish", ".dash", ".ash", ".command",
+        ".py", ".pyw", ".pyi", ".js", ".cjs", ".mjs", ".jsx", ".ts", ".cts", ".mts",
+        ".tsx", ".ps1", ".psm1", ".bat", ".cmd", ".pl", ".rb", ".lua", ".awk"] {
+        if name.ends_with(suffix) { return true }
+    }
+    false
+}
+
+priv fn interpreter(word: str) -> bool {
+    let path = word.split("/")
+    let tool = path[path.len() - 1]
+    if tool.starts_with("python") || tool.starts_with("pypy") { return true }
+    match tool {
+        "sh" | "bash" | "dash" | "ash" | "zsh" | "ksh" | "fish" | "csh" | "tcsh" => true
+        "node" | "nodejs" | "deno" | "bun" | "tsx" | "ts-node" | "qjs" => true
+        "powershell" | "pwsh" | "cmd" | "perl" | "ruby" | "lua" | "awk" | "gawk" => true
+        _ => false
+    }
+}
+
+priv fn invokes_script(line: str) -> bool {
+    let plain = line.replace("\t", " ").replace("'", "").replace("\"", "")
+    for word in plain.split(" ") {
+        if word.is_empty() || word.starts_with("-") || word.contains("=") { continue }
+        if word == "env" || word.ends_with("/env") || word == "sudo" ||
+            word == "time" || word == "exec" || word == "command" || word == "xargs" { continue }
+        return interpreter(word) || script_file(word)
+    }
+    false
+}
+
+priv fn shebang(line: str) -> bool {
+    if !line.starts_with("#!") { return false }
+    invokes_script(std.text.ascii_lower_str(line[2..line.len()]))
+}
+
+priv fn logic(raw: str) -> bool {
+    let line = std.text.ascii_lower_str(raw.trim())
+    if line.is_empty() || line.starts_with("#") { return false }
+    if invokes_script(line) { return true }
+    for token in [";", "|", "&", "`", "<", ">", "\\", r#"$("#, r#"${!"#, r#"$["#, "()", "!="] {
+        if line.contains(token) { return true }
+    }
+    let head = line.replace("\t", " ").split(" ")[0].clone()
+    if head.contains("=") || head.starts_with("[") { return true }
+    match head {
+        "if" | "then" | "elif" | "else" | "fi" | "for" | "while" | "until" | "do" | "done" => true
+        "case" | "esac" | "function" | "eval" | "source" | "." | "trap" | "exit" | "return" => true
+        "set" | "unset" | "export" | "local" | "declare" | "read" | "cd" | "echo" | "printf" => true
+        _ => false
+    }
+}

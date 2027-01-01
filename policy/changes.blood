@@ -1,0 +1,50 @@
+namespace policy
+
+priv struct Change {
+    priv path: str
+    priv previous: str
+    priv current: str
+}
+
+priv fn object_id(value: str) -> bool {
+    if value.len() != 40 && value.len() != 64 { return false }
+    for c in value.chars() {
+        if !(c >= '0' && c <= '9') && !(c >= 'a' && c <= 'f') { return false }
+    }
+    true
+}
+
+// Diff records are alternating metadata and paths. Names never enter a command.
+priv fn changes(raw: str) -> Vec<Change> fails { Invalid } {
+    let fields = raw.split("\0")
+    let end = fields.pop() ?? ""
+    if !end.is_empty() || fields.len() % 2 != 0 { fail Invalid { message: "Incomplete Git diff." } }
+    let result: Vec<Change> = []
+    let i = 0u64
+    while i < fields.len() {
+        let meta = fields[i].split(" ")
+        if meta.len() != 5 || !object_id(meta[2]) || !object_id(meta[3]) {
+            fail Invalid { message: "Unexpected Git diff record." }
+        }
+        if meta[1] != "160000" {
+            let old = if meta[4] == "M" { meta[2].clone() } else { "" }
+            result.push(Change { path: fields[i+1].clone(), previous: old, current: meta[3].clone() })
+        }
+        i += 2
+    }
+    move result
+}
+
+priv fn inventory(raw: str) -> Vec<Change> fails { Invalid } {
+    let result: Vec<Change> = []
+    for entry in raw.split("\0") {
+        if entry.is_empty() { continue }
+        let pair = entry.split_once("\t") ?? fail Invalid { message: "Unexpected tree record." }
+        let meta = pair.before.split(" ")
+        if meta.len() != 3 || !object_id(meta[2]) { fail Invalid { message: "Invalid tree object." } }
+        if meta[1] == "blob" {
+            result.push(Change { path: pair.after.clone(), previous: "", current: meta[2].clone() })
+        }
+    }
+    move result
+}

@@ -1,0 +1,56 @@
+namespace policy
+
+test "reject new scripts by suffix and by interpreter" {
+    for path in ["tools/a.sh", "run.bash", "test.py", "job.mjs", "a.cjs", "test.js", "build.ps1"] {
+        assert !scripted(path, "").is_empty()
+    }
+    for header in ["#!/bin/sh", "#!/usr/bin/env bash", "#!/usr/bin/python3.12",
+        "#!/usr/bin/env -S python3 -u", "#!/usr/bin/env node"] {
+        assert !scripted("bin/check", "$header\nrun\n").is_empty()
+    }
+    assert scripted("main.blood", "namespace app\n").is_empty()
+    assert scripted("README.md", "Example\n#!/bin/bash\n").is_empty()
+}
+
+test "allow plain commands and workflow metadata" {
+    assert workflow_lines("name: Run Python\n- run: make check\n  shell: bash").is_empty()
+    assert workflow_lines("run: |\n  blood test --engine native\n").is_empty()
+    assert make_lines("check:\n\t@blood test\n\tmake lint\n").is_empty()
+    assert make_lines("all:\n\t$$(MAKE) check\n").is_empty()
+    assert !logic("git status --short")
+}
+
+test "block inline interpreters, compound commands and YAML script bodies" {
+    for body in ["bash -c 'ls'", "python3 -c 'pass'", "/bin/sh tool", "node -e 'foo()'",
+        "./test.py", "make && make test", "env FOO=1 python tools/check", "echo 1 | cat"] {
+        assert !workflow_lines("- run: $body").is_empty()
+        assert !make_lines("check:\n\t@$body").is_empty()
+    }
+    assert !workflow_lines("- run: |-\n    make check\n    make test\n  name: Two").is_empty()
+    assert !workflow_lines("steps:\n  - run: >\n      bash -c value").is_empty()
+    assert !workflow_lines("with:\n  script: |\n    doSomething").is_empty()
+    assert !make_lines("now := $$(shell date)").is_empty()
+    assert !make_lines("step: ; python3 task.py").is_empty()
+}
+
+test "allow debt removal but reject duplicates and additions to legacy blocks" {
+    let old = scripted("task.py", "run()\nstop()\n")
+    assert !expanded(old, scripted("task.py", "stop()\n"))
+    assert expanded(old, scripted("task.py", "run()\nrun()\n"))
+    let before = workflow_lines("run: |\n  make test\n  echo ok\n")
+    assert !expanded(before, workflow_lines("run: |\n  echo ok\n"))
+    assert expanded(before, workflow_lines("run: |\n  make test\n  echo ok\n  make all"))
+    assert !expanded(before, workflow_lines("name: other\nrun: |\n  make test\n  echo ok\n"))
+}
+
+test "Git records preserve unusual names, use object IDs and reject incomplete data" {
+    let id = "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
+    let zero = "0000000000000000000000000000000000000000"
+    let delta = changes(":000000 100755 $zero $id A\0new name\ncheck.sh\0")?
+    assert delta.len() == 1 && delta[0].previous.is_empty() && delta[0].current == id
+    assert delta[0].path == "new name\ncheck.sh"
+    assert inventory("100644 blob $id\tx\ty\0")?[0].path == "x\ty"
+    assert !object_id("HEAD") && !object_id("--help")
+    assert (try changes(":bad\0path\0")).is_err()
+    assert (try changes("unfinished")).is_err()
+}

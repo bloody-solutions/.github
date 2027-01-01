@@ -1,0 +1,65 @@
+namespace policy
+
+// Keep the original line for comparisons, including indentation and quotes.
+priv fn workflow_lines(source: str) -> Vec<str> {
+    let debt: Vec<str> = []
+    let block = false
+    let script_body = false
+    let depth = 0u64
+    let first = ""
+    for raw in source.lines() {
+        let line = raw.trim()
+        if line.is_empty() || line.starts_with("#") { continue }
+        let indent = 0u64
+        while indent < raw.len() && raw.byte(indent) <= 32 { indent += 1 }
+        if block && indent > depth {
+            if !first.is_empty() { debt.push(first.clone()); first = "" }
+            if script_body || logic(line) { debt.push(raw.clone()) }
+            else { first = raw.clone() }
+            script_body = true
+            continue
+        }
+        block = false
+        first = ""
+        let pair = std.text.splitn(line, ":", 2)
+        if pair.len() != 2 { continue }
+        let key = pair[0].replace("-", "").replace("'", "").replace("\"", "").trim()
+        if key != "run" && key != "script" && key != "command" && key != "shell" { continue }
+        let value = pair[1].trim()
+        if key == "shell" && (value == "bash" || value == "sh") { continue }
+        if key == "script" || key == "shell" { debt.push(raw.clone()) }
+        block = true
+        depth = indent
+        if line.starts_with("- ") { depth += 2 }
+        let header = value.is_empty() || value.starts_with("|") || value.starts_with(">")
+        script_body = key == "script" || key == "shell" || !header
+        if !header && key != "script" && key != "shell" && logic(value) { debt.push(raw.clone()) }
+    }
+    move debt
+}
+
+priv fn make_lines(source: str) -> Vec<str> {
+    let debt: Vec<str> = []
+    let continuation = false
+    let custom = false
+    for raw in source.lines() {
+        let line = raw.trim()
+        if line.is_empty() || line.starts_with("#") { continue }
+        let recipe = raw.starts_with("\t") || continuation || custom
+        continuation = recipe && line.ends_with("\\")
+        if line.starts_with(".RECIPEPREFIX") { custom = true }
+        if line.contains(r#"$(shell"#) || line.contains(r#"${shell"#) || line.contains("!=") ||
+            (line.contains(":") && line.contains(";")) || line.starts_with(".RECIPEPREFIX") {
+            debt.push(raw.clone())
+            continue
+        }
+        if recipe {
+            let i = 0u64
+            while i < line.len() && (line.byte(i) == '@' || line.byte(i) == '-' ||
+                line.byte(i) == '+' || line.byte(i) == 32) { i += 1 }
+            let body = line[i..line.len()].clone().replace(r#"$(MAKE)"#, "make")
+            if continuation || logic(body.replace(r#"$(BLOOD)"#, "blood")) { debt.push(raw.clone()) }
+        }
+    }
+    move debt
+}

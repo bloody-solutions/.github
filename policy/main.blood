@@ -1,0 +1,77 @@
+namespace policy
+
+priv struct Invalid { priv message: str }
+
+priv fn makefile(name: str) -> bool {
+    let path = name.split("/")
+    let leaf = path[path.len() - 1]
+    leaf == "makefile" || leaf == "gnumakefile" || leaf.starts_with("makefile.") ||
+        leaf.ends_with(".mk") || leaf.ends_with(".mak") || leaf.ends_with(".make")
+}
+
+priv fn yaml(name: str) -> bool { name.ends_with(".yml") || name.ends_with(".yaml") }
+
+priv fn scripted(name: str, source: str) -> Vec<str> {
+    let head = std.text.splitn(source, "\n", 2)
+    if script_file(name) || shebang(head[0]) {
+        // The marker makes even a new empty script visible.
+        let rows: Vec<str> = ["script"]
+        for line in source.lines() { rows.push(line.clone()) }
+        return rows
+    }
+    if yaml(name) { return workflow_lines(source) }
+    if makefile(name) { return make_lines(source) }
+    []
+}
+
+// Removing any subset of legacy lines is allowed. Don't spend one old line twice.
+priv fn expanded(old: Vec<str>, current: Vec<str>) -> bool {
+    let next = 0u64
+    for row in current {
+        while next < old.len() && old[next] != row { next += 1 }
+        if next == old.len() { return true }
+        next += 1
+    }
+    false
+}
+
+priv fn check_file(root: str, change: Change) -> bool
+    needs { std.sys.Process } fails { Invalid, std.sys.IoError } {
+    let name = std.text.ascii_lower_str(change.path)
+    let named = script_file(name) || yaml(name) || makefile(name)
+    let text = git(root, ["cat-file", "blob", change.current.clone()], true, named)?
+    if text.is_empty() && !named { return false }
+    let current = scripted(name, text)
+    if current.is_empty() { return false }
+    if change.previous.is_empty() { return true }
+    let old = git(root, ["cat-file", "blob", change.previous.clone()], true, named)?
+    expanded(scripted(name, old), current)
+}
+
+priv fn run(args: Vec<str>) -> u8
+    needs { std.sys.Process, std.sys.Stdio } fails { Invalid, std.sys.IoError } {
+    if args.len() != 2 || args[0].is_empty() {
+        fail Invalid { message: "Usage: blood run policy.main -- <repo> <base-sha|--report>" }
+    }
+    let report = args[1] == "--report"
+    let label = if report { "Existing scripts" } else { "New or expanded scripts" }
+    let found = 0u64
+    for change in files(args[0], args[1])? {
+        if check_file(args[0], change)? {
+            std.sys.Stdio.eprintln("$label in ${std.json.encode(change.path)}")
+            found += 1
+        }
+    }
+    std.sys.Stdio.write_out("$label in $found files. Use Blood for scripting.\n")?
+    if found > 0 && !report { return 1 }
+    0
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Process } {
+    try {
+        run(std.os.args())?
+    } catch {
+        Invalid { message } => { std.sys.Stdio.eprintln(message); 2 }
+        std.sys.IoError { path, kind } => { std.sys.Stdio.eprintln("I/O error: $path ($kind)"); 2 }
+    }
+}
