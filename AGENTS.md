@@ -13,7 +13,7 @@
 
 ## File size
 
-- Cap every file at 100 lines, including Markdown (`*.md`).
+- Cap every file at 100 lines, including \*.md.
 - Count blank lines and comments.
 - Split larger files by subdomain. For example, use `doc/build.md` and `doc/testing.md`.
 
