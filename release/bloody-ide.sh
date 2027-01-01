@@ -29,7 +29,6 @@ sudo apt-get install -y --no-install-recommends clang-19 lld-19 \
     xz-utils unzip xvfb xauth xdotool
 export BLOOD_CC=/usr/bin/clang-19 BLOIDE_FETCH_WGPU=1
 make check-desktop
-bash desktop/build.sh release
 
 python3 -m pip install fonttools==4.59.0 brotli==1.1.0
 npm install --prefix browser/host --no-save --no-package-lock sharp@0.35.6
