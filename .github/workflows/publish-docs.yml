@@ -1,0 +1,92 @@
+name: Bloody Press
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      BLOOD_CC: /usr/bin/clang-19
+    steps:
+      - name: Read the project's Markdown
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: project
+          persist-credentials: false
+      - name: Get Bloody Press 0.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: bloody-solutions/bloody-press
+          ref: 683138c9b0e39963b053fec48ac67329e57aa826
+          path: engine
+          persist-credentials: false
+      - name: Get the shared design and presets
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: bloody-solutions/.github
+          ref: ${{ github.repository == 'bloody-solutions/.github' && github.sha || '9d0bc166f565b037192bb86b64f9e6840b869654' }}
+          path: shared
+          persist-credentials: false
+      - uses: anomalyco/blood/.github/actions/setup-blood@c28f09053cb2fdabfd3bd6ee6aa8222ad3614309 # v0.0.30
+        with:
+          version: '0.0.30'
+      - name: Prepare a private preview when the project has no preset
+        if: github.event.repository.private
+        working-directory: project
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          if [[ -e bloody.press || -L bloody.press ]]; then exit 0; fi
+          echo "repo = https://github.com/$REPO" > bloody.press
+          declare -a docs=() assets=()
+          while IFS= read -r -d '' f; do
+            [[ "$f" =~ ^[a-zA-Z0-9_-][a-zA-Z0-9_./-]*$ && ! "$f" =~ /\. ]] || continue
+            case "$f" in
+              README.md|docs/*|blog/*) ;;
+              *.md) docs+=("$f") ;;
+              *.png|*.jpg|*.jpeg|*.webp|*.gif|*.avif) assets+=("$f") ;;
+            esac
+          done < <(git ls-files -z)
+          IFS=,
+          if (( ${#docs[@]} )); then echo "include = ${docs[*]}" >> bloody.press; fi
+          if (( ${#assets[@]} )); then echo "assets = ${assets[*]}" >> bloody.press; fi
+      - name: Build and check the publication
+        env:
+          PROJECT: ${{ github.event.repository.name }}
+        run: |
+          if [ ! -x "$BLOOD_CC" ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends clang-19
+          fi
+          make -f shared/press/Makefile site
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event.repository.private && github.event_name != 'pull_request'
+        with:
+          name: documentation
+          path: project/_site
+          retention-days: 14
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.event.repository.private == false && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: project/_site
+
+  deploy:
+    if: github.event.repository.private == false && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
