@@ -1,0 +1,74 @@
+namespace playground
+
+// Both projects keep the full-page URL usable with ordinary link navigation.
+fn actions() -> str {
+    r##"<div class="actions" style="margin-top:24px">
+<a class="primary" id="try-live" href="play/" aria-controls="live" aria-expanded="false">
+<svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path fill="currentColor" d="M1 1L13 8 1 15Z"/></svg>Open playground</a>
+<a class="secondary" href="play/" target="_blank" rel="noopener">New tab ↗</a></div>"##
+}
+
+fn panel() -> str {
+    r##"<style>
+#live{padding-top:14px;scroll-margin-top:6px}
+#live .tools{display:flex;align-items:center;gap:14px;margin-bottom:12px;flex-wrap:wrap}
+#live strong{margin-right:auto}
+#live button{border:1px solid var(--line);border-radius:4px;padding:7px 12px;color:var(--ink);background:var(--panel);font:inherit;cursor:pointer}
+#live button:hover{border-color:var(--red)}
+#live iframe{display:block;width:100%;height:clamp(580px,80dvh,1000px);border:1px solid var(--line);border-radius:6px;background:var(--paper)}
+#live.expanded{position:fixed;inset:0;z-index:10;background:var(--paper);width:100%;padding:10px;display:flex;flex-direction:column}
+#live.expanded iframe{flex:1;min-height:0}
+body:has(#live.expanded){overflow:hidden}
+</style>
+<section hidden id="live" class="wide" aria-label="WASM playground">
+<div class="tools"><strong>Playground</strong>
+<button id="expand" type="button" aria-pressed="false">Expand</button>
+<button id="hide" type="button">Hide playground</button></div>
+<iframe title="WASM playground" allow="fullscreen"></iframe>
+</section>
+<script>
+(() => {
+  const panel = document.getElementById('live')
+  const launch = document.getElementById('try-live')
+  const expand = document.getElementById('expand')
+  const frame = panel.querySelector('iframe')
+  function resize(wide) {
+    panel.classList.toggle('expanded', wide)
+    expand.textContent = wide ? 'Restore' : 'Expand'
+    expand.setAttribute('aria-pressed', String(wide))
+  }
+  function toggle(open) {
+    resize(false)
+    panel.hidden = !open
+    launch.setAttribute('aria-expanded', String(open))
+    if (open && !frame.hasAttribute('src')) frame.src = launch.href
+    if (open) panel.scrollIntoView({block:'start'})
+    else launch.focus()
+  }
+  launch.onclick = event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return
+    event.preventDefault()
+    toggle(panel.hidden)
+    if (!panel.hidden) expand.focus({preventScroll:true})
+  }
+  expand.onclick = () => resize(!panel.classList.contains('expanded'))
+  document.getElementById('hide').onclick = () => toggle(false)
+})()
+</script>"##
+}
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    let path = "project/_site/index.html"
+    let home = std.sys.Fs.read_text(path) ?? ""
+    let marker = "<div class=\"wide layout\">"
+    let end = "</h1></div>"
+    if !home.contains(marker) || !home.contains(end) || home.contains("id=\"try-live\"") {
+        std.sys.Stdio.eprintln("Expected the Bloody Press project masthead and guide layout.")
+        return 1
+    }
+    let page = home.replace(end, "</h1>${actions()}</div>").replace(marker, "${panel()}$marker")
+    try { std.sys.Fs.write_atomic(path, page)? } catch {
+        _ => { std.sys.Stdio.eprintln("Could not save the playground links."); return 1 }
+    }
+    0
+}
