@@ -6,10 +6,10 @@
 
 ## Writing
 
-- Use plain English. Lead with the main point. Keep one idea per bullet.
+- Lead with the main point in plain English. Cut repetition and keep one idea per bullet.
 - Skip obvious UI instructions in docs. Don't repeat button labels or walk through menus. Explain limits, risks, shortcuts and what happens to data.
-- Cap every file at 100 lines, including \*.md.
-- Limit Markdown files to 50 lines unless they contain a diagram (Mermaid or another format).
+- Cap every file at 100 lines, including \*.md. Markdown without diagrams has a 50-line cap.
+- Show or link two GitHub Mermaid views in each README. C1 shows people and external systems. C2 shows apps, processes and data stores. Label connections and update both with the code.
 - Count blank lines and comments. Split longer files by topic, e.g. `docs/build.md` and `docs/testing.md`.
 
 ## Benchmarks
