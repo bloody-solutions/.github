@@ -1,6 +1,10 @@
 name: Bloody Press
 on:
   workflow_call:
+    inputs:
+      playground:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -30,7 +34,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: bloody-solutions/.github
-          ref: ${{ github.repository == 'bloody-solutions/.github' && github.sha || '8cb14fe98c2110c2042ff0f15aa8974beaafdb3b' }}
+          ref: ${{ github.repository == 'bloody-solutions/.github' && github.sha || '0334eb6a2295bb1380a7f7858ce1ee8dd0f417f0' }}
           path: shared
           persist-credentials: false
       - uses: anomalyco/blood/.github/actions/setup-blood@c28f09053cb2fdabfd3bd6ee6aa8222ad3614309 # v0.0.30
@@ -65,6 +69,21 @@ jobs:
             sudo apt-get install -y --no-install-recommends clang-19
           fi
           make -f shared/press/Makefile site
+      - if: inputs.playground && github.event.repository.name == 'bloody-ide'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: bloide-web
+          path: tested
+      - if: inputs.playground && github.event.repository.name == 'bloody-ide'
+        run: unzip -q tested/Bloide-Pages.zip -d project/_site/play
+      - if: inputs.playground && github.event.repository.name == 'bloody-editor'
+        run: blood run project/site/play.blood
+      - if: inputs.playground
+        run: test -s project/_site/play/index.html
+      - if: inputs.playground
+        run: blood run shared/playground/launch.blood
+      - if: inputs.playground
+        run: chmod -R u+rwX,go+rX project/_site
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event.repository.private && github.event_name != 'pull_request'
         with:
