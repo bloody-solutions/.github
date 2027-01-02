@@ -7,7 +7,7 @@
 ## Writing
 
 - Use plain English. Lead with the main point. Keep one idea per bullet.
-- Skip the obvious in documentation. Cut jargon, filler and repetition.
+- Skip obvious UI instructions in docs. Don't repeat button labels or walk through menus. Explain limits, risks, shortcuts and what happens to data.
 - Cap every file at 100 lines, including \*.md.
 - Limit Markdown files to 50 lines unless they contain a diagram (Mermaid or another format).
 - Count blank lines and comments. Split longer files by topic, e.g. `docs/build.md` and `docs/testing.md`.
